@@ -2,7 +2,7 @@ import NextAuth, { getServerSession } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import FacebookProvider from "next-auth/providers/facebook";
 import { MongoDBAdapter } from "@next-auth/mongodb-adapter";
-import clientPromise from "@/lib/mongodb";
+import { getAuthClient } from "@/lib/mongodb";
 import { listAdminEmails } from "@/lib/admins";
 
 const providers = [
@@ -30,11 +30,20 @@ if (process.env.FACEBOOK_ID && process.env.FACEBOOK_SECRET) {
   }));
 }
 
+let authAdapter;
+
+function getAuthAdapter() {
+  if (!authAdapter) authAdapter = MongoDBAdapter(getAuthClient());
+  return authAdapter;
+}
+
 export const authOptions = {
   secret: process.env.SECRET,
   ...(process.env.NEXTAUTH_URL && { url: process.env.NEXTAUTH_URL }),
   providers,
-  adapter: MongoDBAdapter(clientPromise),
+  get adapter() {
+    return getAuthAdapter();
+  },
   callbacks: {
     async signIn({ user, account }) {
       if (account?.provider === "facebook" && !user?.email) return false;
